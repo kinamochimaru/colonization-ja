@@ -1,0 +1,35 @@
+out/
+release/
+winmm.dll
+original/
+__pycache__/
+*.pyc
+# 訳文は配布用の DLL にだけ入れる（文字の番号表 chars.txt だけ公開する）
+translation/*
+!translation/chars.txt
+# 原作のファイルを誤って入れないため
+*.EXE
+*.exe
+GAME.TXT
+PEDIA.TXT
+MAPEDIT.TXT
+NAMES.TXT
+LABELS.TXT
+MENU.TXT
+COLONY.TXT
+OPENING.TXT
+CLOSING.TXT
+*.FF
+*.PIK
+*.COL
+*.PAL
+*.DB
+*.BIN
+*.MOV
+*.SS
+*.MP
+*.SAV
+*.GOG
+*.gog
+*.INS
+*.DAT

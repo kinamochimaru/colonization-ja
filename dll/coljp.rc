@@ -1,0 +1,26 @@
+#include <winver.h>
+1 10 "patch.bin"
+1 VERSIONINFO
+FILEVERSION {V4}
+PRODUCTVERSION {V4}
+FILEOS 0x40004L
+FILETYPE VFT_DLL
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "041104B0"
+    BEGIN
+      VALUE "CompanyName", "colonization-ja"
+      VALUE "ProductName", "Sid Meier's Colonization 日本語化パッチ（非公式）"
+      VALUE "FileDescription", "Sid Meier's Colonization 日本語化パッチ（非公式）"
+      VALUE "FileVersion", "{VER}"
+      VALUE "ProductVersion", "{VER}"
+      VALUE "InternalName", "colonization-ja"
+      VALUE "OriginalFilename", "winmm.dll"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0411, 1200
+  END
+END
