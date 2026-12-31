@@ -30,7 +30,7 @@ DOS 版『Sid Meier's Colonization』（GOG 版）を日本語で遊べるよう
 |---|---|
 | GOG 版『Sid Meier's Colonization』3.0（英語・Windows、付属の DOSBox） | ○ |
 | GOG 版を別の DOSBox で動かす場合 | × |
-| Steam 版 | 試していません |
+| Steam 版 | 動いたという[報告](../../issues/1)があります（作者は未確認） |
 | CD・フロッピー版、英語以外の版、『Civilization IV: Colonization』 | × |
 
 ゲームのファイルの中身が対象の版と違うときは、日本語にせず、元のまま動きます。
