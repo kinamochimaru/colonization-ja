@@ -13,9 +13,12 @@ DOS 版『Sid Meier's Colonization』（GOG 版）を日本語で遊べるよう
 | 版 | 字の大きさ |
 |---|---|
 | 10ドット版（おすすめ） | 会話、お知らせ、国の説明、開拓事典の解説文が大きな字です |
+| 12ドット版 | 10ドット版と同じ所が、いちばん大きな字です。一部の文を短くしています |
 | 8ドット版 | 字の大きさがそろっています |
 
-保存データは、どちらの版でも続きから遊べます。
+保存データは、どの版でも続きから遊べます。
+
+はじめて遊ぶ方のために、図入り 5 ページの `遊び方ガイド.pdf` を zip に入れています。公式の説明書の翻訳ではなく、このパッチの作者が書いた案内です。
 
 外すときは、`DOSBOX` フォルダの `winmm.dll` を消すだけです。元のゲームのファイルは書き換えません。
 
@@ -85,6 +88,6 @@ DOS 版『Sid Meier's Colonization』（GOG 版）を日本語で遊べるよう
 - このパッチは、髭匠さん（higesho）が公開している日本語化の手順書 [jp-localization-skill](https://github.com/higesho/jp-localization-skill)（CC0）のおかげで形になりました。すばらしい手順書を公開してくださり、ありがとうございます。
 - DLL の作り方は、[The Settlers II の日本語化パッチ](https://github.com/kinamochimaru/settlers2-ja)から引き継いだもので、もとは髭匠さんの[ヒーローズ・オブ・マイト・アンド・マジックの日本語化パッチ](https://github.com/higesho/homm-ja)（MIT）を参考にしています。
 - プログラムは MIT License です（[LICENSE](LICENSE)）。訳文は対象外です（「権利について」を見てください）。
-- フォントは、美咲フォント（8 ドット、門真なむさん）と M+ BITMAP FONTS（10 ドット、森下浩司さん）です。`fonts/LICENSE-FONTS.txt` を見てください。
+- フォントは、美咲フォント（8 ドット、門真なむさん）、M+ BITMAP FONTS（10 ドット、森下浩司さん）、東雲フォント（12 ドットと起動直後の画面、Yasuyuki Furukawa さんと /efont/ プロジェクト）です。`fonts/LICENSE-FONTS.txt` を見てください。
 - 翻訳とプログラムの作成には、AI（Anthropic の Claude）を使いました。
 - Sid Meier's Colonization の権利は、各権利者にあります。

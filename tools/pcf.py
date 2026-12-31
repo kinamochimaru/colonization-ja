@@ -1,6 +1,6 @@
 import struct
-def pcf(d):
-    """{JISコード: 12行の16ビット値}"""
+def pcf(d,H=12,A=10):
+    """{JISコード: H行の16ビット値}（A は基準線までの行数）"""
     n=struct.unpack_from('<I',d,4)[0]; T={}
     for i in range(n):
         t,f,s,o=struct.unpack_from('<4I',d,8+16*i); T[t]=o
@@ -16,13 +16,13 @@ def pcf(d):
     of=struct.unpack_from(E+'%dI'%c,d,o+8); base=o+8+4*c+16; pad=1<<(fm&3); msbyte=fm&4; msbit=fm&8; unit=1<<((fm>>4)&3)
     G=[]
     for i,(l,r,w,a,de) in enumerate(M):
-        W=r-l; st=((W+7)//8+pad-1)//pad*pad; rows=[0]*12
+        W=r-l; st=((W+7)//8+pad-1)//pad*pad; rows=[0]*H
         for y in range(a+de):
             b=d[base+of[i]+y*st:base+of[i]+(y+1)*st]
             if bool(msbyte)!=bool(msbit) and unit>1: b=b''.join(b[k:k+unit][::-1] for k in range(0,len(b),unit))
             if not msbit: b=bytes(int(format(x,'08b')[::-1],2) for x in b)
-            v=int.from_bytes(b[:2].ljust(2,b'\0'),'big')>>max(l,0); Y=10-a+y
-            if 0<=Y<12: rows[Y]=v&0xfff0
+            v=int.from_bytes(b[:2].ljust(2,b'\0'),'big')>>max(l,0); Y=A-a+y
+            if 0<=Y<H: rows[Y]=v&0xffff
         G.append(rows)
     o=T[32]; E=e(o); a,b,c1,c2,_=struct.unpack_from(E+'5H',d,o+4); R={}; k=o+14
     for h in range(c1,c2+1):

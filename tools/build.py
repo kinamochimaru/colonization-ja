@@ -1,13 +1,13 @@
 """日本語版のファイルを組み立てる。
 
-  python tools/build.py 元のMPS/COLONIZEの写し 8|10
+  python tools/build.py 元のMPS/COLONIZEの写し 8|10|12
 
-out/j8 または out/j10 に作る。中には原作のデータが入るので、人に渡さないこと。
+out/j8、out/j10、out/j12 に作る。中には原作のデータが入るので、人に渡さないこと。
 """
 import shutil,subprocess,os,re,sys,gzip
 from PIL import Image,ImageDraw,ImageFont
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'
-G=os.path.join(sys.argv[1],''); SZ=int(sys.argv[2]); assert SZ in(8,10); BIG=SZ>8
+G=os.path.join(sys.argv[1],''); SZ=int(sys.argv[2]); assert SZ in(8,10,12); BIG=SZ>8
 O=R+'out/work/'; J=R+'out/j%d/'%SZ; T=R+'translation/'
 os.makedirs(O,exist_ok=True); shutil.rmtree(J,ignore_errors=True); shutil.copytree(G,J,symlinks=True)
 # 文字の番号は保存ファイルにも入るので、版が変わっても変えない（chars.txt に足していく）
@@ -95,7 +95,7 @@ def body(f,tr,flow=True):
         global CW; CW=SZ if BIG and not re.search(rb'@smallfont',hd) and sec not in KINGF else 8
         # 大きい字のときは窓も広げ、行数が増えすぎないようにする
         if CW>8 and sec in ('DOS','DOSYES','RETIRE') and b'@width' not in hd: hd=b'@width=120\r\n'+hd  # 既定の幅では1行に入らない
-        if CW>8: hd=re.sub(rb'@width=(\d+)',lambda m:b'@width=%d'%max(int(m.group(1)),min(300,int(m.group(1))*4.5//4)),hd)
+        if CW>8: hd=re.sub(rb'@width=(\d+)',lambda m:b'@width=%d'%max(int(m.group(1)),min(300,int(m.group(1))*(5 if SZ==12 else 4.5)//4)),hd)
         w=re.search(rb'@width=(\d+)',hd); w=int(w.group(1)) if w else 190
         var=set(re.findall(rb'%[A-Z]+\d*',s)); var2=set(re.findall(rb'%[A-Z]+\d*',enc('\n'.join(L))))
         if var!=var2: warn.append((f,sec,'vars',sorted(var^var2)))
@@ -126,10 +126,10 @@ def body(f,tr,flow=True):
         no=len(enc('\n'.join(out))); n0=len(re.sub(rb'(?m)^;.*\n','',s[len(hd):])) if False else len(s)-len(hd)
         if flow and no>n0*1.1 and no>200: warn.append((f,sec,'size',no,n0))
     open(J+f,'wb').write(d)
-g=load('game1.txt'); g2=load('game2.txt'); assert not set(g)&set(g2),set(g)&set(g2); g.update(g2); body('GAME.TXT',g)
+g=load('game1.txt'); g2=load('game2.txt'); assert not set(g)&set(g2),set(g)&set(g2); g.update(g2); g.update(load('big.txt') if SZ==12 else {}); body('GAME.TXT',g)
 have=set(re.findall(rb'(?m)^@([A-Z][A-Z0-9_]*)[ \t]*\r?$',open(G+'GAME.TXT','rb').read())); print('GAME 未訳',[x.decode() for x in have if x.decode() not in g])
 p=load('pedia.txt')
-if BIG: p.update({k:v for k,v in load('bigpedia.txt').items() if k in ('BUILDING12','BUILDING13','JOB10','JOB16')})
+if BIG: p.update({k:v for k,v in load('bigpedia.txt').items() if SZ==12 or k in ('BUILDING12','BUILDING13','JOB10','JOB16')})
 for i in range(16,24): p['TERRAIN%d'%i]=p['TERRAIN%d'%(i-8)]
 have=set(re.findall(rb'(?m)^@([A-Z][A-Z0-9_]*)[ \t]*\r?$',open(G+'PEDIA.TXT','rb').read())); print('PEDIA 未訳',[x.decode() for x in have if x.decode() not in p])
 body('PEDIA.TXT',p)
@@ -150,7 +150,7 @@ for l in open(T+'names.txt',encoding='utf8'):
 o=[];sec='';used=set()
 for l in open(J+'NAMES.TXT','rb').read().decode('latin1').split('\r\n'):
     if l.startswith('@'): sec=l[1:].strip()
-    elif l and l[0]!=';' and sec not in('COLORS','SCENARIO','LEADERNAME','NATIONABBREV_'):
+    elif l and l[0]!=';' and sec not in('COLORS','SCENARIO','NATIONABBREV_'):
         f=l.split(';')[0].split(','); k=f[0].strip()
         if k in N:
             used.add(k); v=N[k]
@@ -178,10 +178,10 @@ for c in chars:
     im=Image.new('1',(8,8)); ImageDraw.Draw(im).text((0,0),c,font=fn,fill=1); r=im.tobytes(); assert any(r) or c=='　',c; g+=r
 open(O+'glyph.bin','wb').write(g)
 from pcf import pcf
-P10=pcf(gzip.open(R+'fonts/mplus_j10r.pcf.gz','rb').read()); g=b''
+PF=pcf(gzip.open(R+'fonts/'+('shnmk12' if SZ==12 else 'mplus_j10r')+'.pcf.gz','rb').read()); g=b''
 for c in chars:
-    e=c.encode('euc_jp'); D=P10[(e[0]&127)<<8|e[1]&127]; D=D[2:12] if D[11] and not D[1] else D[1:11]; assert any(D) or c=='　',c; g+=b''.join(v.to_bytes(2,'big') for v in D)
-assert len(g)==20*len(chars); open(O+'glyph12.bin','wb').write(g)
+    e=c.encode('euc_jp'); D=PF[(e[0]&127)<<8|e[1]&127]; D=D if SZ==12 else D[2:12] if D[11] and not D[1] else D[1:11]; assert any(D) or c=='　',c; g+=b''.join(v.to_bytes(2,'big') for v in D)
+assert len(g)==2*(12 if SZ==12 else 10)*len(chars); open(O+'glyph12.bin','wb').write(g)
 exec(open(R+'tools/patch.py',encoding='utf8').read())
 patch('OPENING.EXE'); patch('MAPEDIT.EXE'); strs('MAPEDIT.EXE',MAPSTR); patch('VICEROY.EXE'); tweak('VICEROY.EXE'); strs('VICEROY.EXE',VICSTR)
 open(CT,'w',encoding='utf8').write(''.join(chars)+'\n'); print('chars',len(chars))

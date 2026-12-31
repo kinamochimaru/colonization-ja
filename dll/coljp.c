@@ -3,6 +3,7 @@
  * DOSBox がファイルを fopen で開くときだけ、日本語版のファイルを渡す。
  * 日本語版は、利用者の手元のファイルに差分を当てて %LOCALAPPDATA%\\COLJP に作る。
  * 1 つでも対象の版と違えば何もしない。元のゲームのファイルには書き込まない。
+ * DOSBox の設定（*.conf）も、読むときだけ書き換えた写しを渡す（描画の方式と、起動直後の選択画面）。
  */
 #define WIN32_LEAN_AND_MEAN
 #define UNICODE
@@ -22,6 +23,10 @@ extern const char *const pf_names[];
 
 typedef FILE *(__cdecl *fopen_t)(const char *, const char *);
 static fopen_t real_fopen;
+typedef int (__cdecl *stat_t)(const char *, void *);
+typedef int (__cdecl *wstat_t)(const wchar_t *, void *);
+static stat_t real_stat; static wstat_t w_stat;
+#define LAUNCHER L"COLJPM.COM"          /* 起動直後の選択画面。ゲームの MPS\\COLONIZE にあるように見せる */
 static CRITICAL_SECTION g_cs;
 static HMODULE g_self;
 static wchar_t g_cache[PATHLEN], g_root[PATHLEN];
@@ -194,18 +199,81 @@ static FILE *redirect(const char *name, const char *mode)
     a[i] = 0;
     for (i = 0; mode[i] && i < 7; i++) mw[i] = (wchar_t)mode[i];
     mw[i] = 0;
+    if (!_wcsicmp(rel, LAUNCHER)) return join(q, g_cache, "COLJPM.COM") ? _wfopen(q, L"rb") : NULL;
     FILES(f, i) if (!_stricmp(a, (const char *)f + 4)) return join(q, g_cache, (const char *)f + 4) ? _wfopen(q, mw) : NULL;
     return NULL;
 }
 
+static FILE *config(const char *name, const char *mode);
 static FILE *__cdecl hook_fopen(const char *name, const char *mode)
 {
     FILE *f = NULL;
-    if (name && mode) { EnterCriticalSection(&g_cs); f = redirect(name, mode); LeaveCriticalSection(&g_cs); }
+    size_t n = name ? strlen(name) : 0;
+    if (name && mode) { EnterCriticalSection(&g_cs); f = n > 5 && !_stricmp(name + n - 5, ".conf") ? config(name, mode) : redirect(name, mode); LeaveCriticalSection(&g_cs); }
     return f ? f : real_fopen(name, mode);
 }
 
-/* DOSBox.exe が msvcrt.dll から取り込んでいる fopen を差し替える */
+/* ------------------------------------------------------------ DOSBox の設定 */
+static u8 *find(u8 *b, u32 n, const char *t)
+{
+    u32 l = (u32)strlen(t), i;
+    for (i = 0; i + l <= n; i++) if (!memcmp(b + i, t, l)) return b + i;
+    return NULL;
+}
+/* 行の頭から始まる t の後ろを返す。行がそこで終わらなければ NULL */
+static u8 *find_line(u8 *b, u32 n, const char *t)
+{
+    u32 l = (u32)strlen(t), i;
+    for (i = 0; i + l <= n; i++)
+        if ((!i || b[i-1] == '\n') && !memcmp(b + i, t, l) && (i + l == n || b[i+l] == '\r' || b[i+l] == '\n')) return b + i + l;
+    return NULL;
+}
+static u32 splice(u8 *b, u32 n, u8 *at, u32 del, const char *ins)
+{
+    u32 l = (u32)strlen(ins), p = (u32)(at - b);
+    memmove(at + l, at + del, n - p - del); memcpy(at, ins, l); return n - del + l;
+}
+static FILE *config(const char *name, const char *mode)
+{
+    static const char menu[] = "\r\ncoljpm\r\nif errorlevel 3 goto exit\r\nif errorlevel 2 goto edit\r\nif errorlevel 1 goto game";
+    wchar_t w[PATHLEN], full[PATHLEN], q[PATHLEN], *bn; u8 *b, *c, *p; u32 n, m; DWORD k; HRSRC r; FILE *f = NULL;
+    if (mode[0] != 'r' || strchr(mode, '+') || !MultiByteToWideChar(CP_ACP, 0, name, -1, w, PATHLEN)) return NULL;
+    k = GetFullPathNameW(w, PATHLEN, full, &bn);
+    if (!k || k >= PATHLEN - 32 || !bn || wcslen(bn) > 60) return NULL;
+    /* ゲームの設定は、MPS のあるフォルダに置かれている */
+    if (!g_ready) {
+        wcscpy(w, full); wcscpy(w + (bn - full), L"MPS\\COLONIZE\\VICEROY.EXE");
+        if (GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES) return NULL;
+        *wcsrchr(w, L'\\') = 0; wcscpy(g_root, w);
+        g_ready = prepare() ? 1 : -1;
+    }
+    if (g_ready != 1) return NULL;
+    b = read_all(full, &n);
+    if (!b) return NULL;
+    c = malloc(n + 512); if (!c) { free(b); return NULL; }
+    memcpy(c, b, n); m = n; free(b);
+    /* overlay は、Alt+Tab で戻ったときに画面が固まることがある。ほかの方式を選んでいるときは触らない */
+    if ((p = find_line(c, m, "output=overlay"))) { m = splice(c, m, p - 7, 7, "opengl"); logline(L"画面の描画を opengl にします: %ls", bn); }
+    if (find(c, m, "choice /c123") && find_line(c, m, ":exit") && find_line(c, m, ":edit") && find_line(c, m, ":game") && (p = find_line(c, m, ":launcher"))
+        && (r = FindResourceW(g_self, MAKEINTRESOURCEW(2), RT_RCDATA)) && join(q, g_cache, "COLJPM.COM")
+        && write_all(q, LockResource(LoadResource(g_self, r)), SizeofResource(g_self, r))) m = splice(c, m, p, 0, menu);
+    if (m != n) {
+        _snwprintf(q, PATHLEN - 1, L"%ls\\%ls", g_cache, bn); q[PATHLEN - 1] = 0;
+        if (write_all(q, c, m)) f = _wfopen(q, mode[1] == 'b' ? L"rb" : L"r");
+    }
+    free(c); return f;
+}
+/* 選択画面のプログラムは実物がゲームのフォルダにないので、あるかどうかの問い合わせにも答える */
+static int __cdecl hook_stat(const char *name, void *st)
+{
+    wchar_t w[PATHLEN], full[PATHLEN], q[PATHLEN], *bn; DWORD n; size_t r = wcslen(g_root);
+    if (g_ready == 1 && name && MultiByteToWideChar(CP_ACP, 0, name, -1, w, PATHLEN)
+        && (n = GetFullPathNameW(w, PATHLEN, full, &bn)) && n < PATHLEN && bn && !_wcsicmp(bn, LAUNCHER)
+        && !_wcsnicmp(full, g_root, r) && full + r + 1 == bn && join(q, g_cache, "COLJPM.COM")) return w_stat(q, st);
+    return real_stat(name, st);
+}
+
+/* DOSBox.exe が msvcrt.dll から取り込んでいる fopen と _stat を差し替える */
 static int hook_iat(void)
 {
     u8 *base = (u8 *)GetModuleHandleW(NULL);
@@ -218,10 +286,12 @@ static int hook_iat(void)
         if (_stricmp((char *)base + d->Name, "msvcrt.dll") || !d->OriginalFirstThunk) continue;
         for (o = (IMAGE_THUNK_DATA *)(base + d->OriginalFirstThunk); o->u1.AddressOfData; o++, t++) {
             if (o->u1.Ordinal & IMAGE_ORDINAL_FLAG) continue;
-            if (strcmp((char *)((IMAGE_IMPORT_BY_NAME *)(base + o->u1.AddressOfData))->Name, "fopen")) continue;
+            const char *nm = (char *)((IMAGE_IMPORT_BY_NAME *)(base + o->u1.AddressOfData))->Name;
+            int st = w_stat && !strcmp(nm, "_stat");
+            if (!st && strcmp(nm, "fopen")) continue;
             if (!VirtualProtect(&t->u1.Function, sizeof(void *), PAGE_READWRITE, &old)) continue;
-            real_fopen = (fopen_t)(uintptr_t)t->u1.Function;
-            t->u1.Function = (uintptr_t)hook_fopen;
+            if (st) { real_stat = (stat_t)(uintptr_t)t->u1.Function; t->u1.Function = (uintptr_t)hook_stat; }
+            else { real_fopen = (fopen_t)(uintptr_t)t->u1.Function; t->u1.Function = (uintptr_t)hook_fopen; }
             VirtualProtect(&t->u1.Function, sizeof(void *), old, &old);
             done = 1;
         }
@@ -250,6 +320,7 @@ static void init(void)
     g_pat = LockResource(LoadResource(g_self, r));
     if (!g_pat || SizeofResource(g_self, r) < 20 || memcmp(g_pat, "CLJP", 4) || rd(g_pat + 16) != SizeofResource(g_self, r)) return;
     InitializeCriticalSection(&g_cs);
+    w_stat = (wstat_t)(void *)GetProcAddress(GetModuleHandleW(L"msvcrt.dll"), "_wstat");
     hook_iat();
 }
 

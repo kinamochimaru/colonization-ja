@@ -51,6 +51,7 @@ with tempfile.TemporaryDirectory() as t:
     open(P('winmm.def'),'w').write('LIBRARY winmm.dll\nEXPORTS\n'+''.join('  %s=p_%s\n'%(n,n) for n in names)+'  ord2=p_PlaySoundA @2 NONAME\n')
     open(P('b.rc'),'w').write(open(H+'/coljp.rc').read().replace('{V4}',','.join(v)).replace('{VER}',VER))
     run=lambda *a:subprocess.run(a,check=True,cwd=t)
+    run(sys.executable,os.path.join(os.path.dirname(H),'tools','launcher.py'),P('launcher.com'))
     run(CC+'windres','-c','65001','b.rc','-O','coff','-o','res.o')
     run(CC+'gcc','-O2','-Wall','-Wextra','-std=gnu11','-finput-charset=UTF-8','-DCOLJP_VERSION=L"%s（%s）"'%(VER,LABEL),'-c',H+'/coljp.c','-o','b.o')
     run(CC+'gcc','-c','proxy.s','-o','proxy.o')
